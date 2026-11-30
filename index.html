@@ -259,7 +259,11 @@ details.proto>summary{cursor:pointer;font-weight:700;color:var(--muted);padding:
   --soil:#1c1a16; --board:#2b2822; --slot:#211f1a; --ink:#efe6d2; --muted:#a89d84;
   --panel:#282520; --line:#3b372e; --hi:#3a3322; --card2:#282520; --soft:0 8px 18px rgba(0,0,0,.45);
 }
-button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button:focus-visible,[tabindex]:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+::selection{background:var(--hi);color:var(--ink)}
+/* 0.31.1 · a Reptes, el botó és secundari: l'única acció daurada plena és «Convidar a la lliga» */
+.chsec{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;background:none;border:1.5px solid var(--gold);color:var(--ink);font-weight:700;font-size:15px;padding:12px;margin-top:10px}
+.chsec svg{width:18px;height:18px;color:var(--goldT)}
 #app{gap:8px}
 header{gap:2px}
 header h1{font-size:21px;font-weight:800;letter-spacing:.2px}
@@ -399,7 +403,7 @@ input[type=range]{accent-color:var(--gold);height:3px}
 .lgrow .chips{padding:7px 2px 4px}
 .lgrow .chips button{display:inline-flex;align-items:center;gap:6px;position:relative;border-radius:10px;padding:7px 12px;background:var(--card2)}
 .lgrow .chips button svg{width:17px;height:17px;color:var(--muted)}
-.lgrow .chips button.on{background:var(--hi);border-color:var(--line)}
+.lgrow .chips button.on{background:var(--hi);border:1px solid var(--gold)}
 .lgrow .chips button.on svg{color:var(--goldT)}
 .lgrow .chips .lgx{position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:50%;background:var(--bad);color:#fff;border:2px solid var(--panel);
   display:grid;place-items:center;font:700 14px/1 system-ui,sans-serif;font-style:normal;cursor:pointer}
@@ -662,7 +666,7 @@ input[type=range]{accent-color:var(--gold);height:3px}
 <script>
 "use strict";
 /* Versió 0.X.Y (vegeu CHANGELOG.md): 0 fins al llançament · X canvi important · Y retoc */
-const VERSION='0.31.0';
+const VERSION='0.31.1';
 /* ================= MOTOR (sense DOM) ================= */
 const SERIES=(()=>{ const s=[1,2]; while(s[s.length-1]<Number.MAX_SAFE_INTEGER/2) s.push(s[s.length-1]+s[s.length-2]); return s; })(); // fins a ~4·10^15: cap fitxa es queda sense parella
 const IDX=new Map(SERIES.map((v,i)=>[v,i]));
@@ -2297,7 +2301,7 @@ function reptesCard(){
   return `<div class="lgcard"><div class="khead">${L('Reptes')}</div>
     <p class="small">${L('Desafia algú amb la mateixa partida: les mateixes fitxes, en el mateix ordre. Qui faci més punts, guanya. Acceptar un repte és gratis.')}</p>
     ${LG.map(row).join('')}
-    <button class="gold" id="chLast">${plainHead(last?L('⚔️ Repta amb la teva última partida ({0})',nf(last.score)):L('⚔️ Acaba una partida per reptar algú'))}</button></div>`;
+    <button class="chsec" id="chLast">${ico('bolt')}${plainHead(last?L('⚔️ Repta amb la teva última partida ({0})',nf(last.score)):L('⚔️ Acaba una partida per reptar algú'))}</button></div>`;
 }
 function bindReptes(el){
   const b=el.querySelector('#chLast'); if(b) b.onclick=()=>sendChallenge(store.get('history',[])[0]);
