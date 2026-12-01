@@ -394,7 +394,7 @@ input[type=range]{accent-color:var(--gold);height:3px}
 .seg2 button{flex:1;border:0;border-radius:0;background:none;padding:7px 4px}
 .lgrow{display:flex;align-items:center;gap:4px;margin-bottom:12px}
 .lgrow .chips{flex:1;flex-wrap:nowrap;overflow-x:auto;margin:0;scrollbar-width:none}
-.lgrow .chips [data-l]{touch-action:none}
+.lgrow .chips [data-l]{touch-action:pan-x}
 .lgrow .chips::-webkit-scrollbar{display:none}
 .lgrow .chips button{white-space:nowrap;flex-shrink:0}
 .lgrow .ib{width:36px;height:36px;padding:0;border:0;background:none;color:var(--muted);flex-shrink:0;display:grid;place-items:center}
@@ -465,8 +465,9 @@ input[type=range]{accent-color:var(--gold);height:3px}
 #overText .rec{display:block;font-size:13px;font-weight:700;color:var(--goldT);border:0;padding:0;margin-top:2px}
 #overText .meta{font-size:13px;color:var(--muted);margin-top:6px}
 .over .primary{display:block;width:100%;margin-top:16px;padding:14px;background:var(--gold);color:#2a1e05;border:0;font-weight:800;font-size:17px}
-.ov-actions{display:flex;justify-content:space-around;margin-top:10px}
-.ov-actions button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--muted);padding:6px 8px}
+.ov-actions{display:flex;justify-content:space-around;margin:10px -12px 0}
+.ov-actions button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--muted);padding:6px 2px;flex:0 1 auto;min-width:0}
+.ov-actions span{text-align:center;line-height:1.25;overflow-wrap:normal}
 .ov-actions svg{width:24px;height:24px;display:block}
 /* nom i símbol de cada número */
 #reveal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.94);opacity:0;pointer-events:none;z-index:6;background:var(--panel);border-radius:32px;
@@ -666,7 +667,7 @@ input[type=range]{accent-color:var(--gold);height:3px}
 <script>
 "use strict";
 /* Versió 0.X.Y (vegeu CHANGELOG.md): 0 fins al llançament · X canvi important · Y retoc */
-const VERSION='0.31.1';
+const VERSION='0.31.3';
 /* ================= MOTOR (sense DOM) ================= */
 const SERIES=(()=>{ const s=[1,2]; while(s[s.length-1]<Number.MAX_SAFE_INTEGER/2) s.push(s[s.length-1]+s[s.length-2]); return s; })(); // fins a ~4·10^15: cap fitxa es queda sense parella
 const IDX=new Map(SERIES.map((v,i)=>[v,i]));
@@ -1113,11 +1114,13 @@ function ensureAudio(){
   }catch(e){ AU.ctx=null; }
   return AU.ctx;
 }
+/* 0.31.3 · el vídeo sempre porta música i efectes, encara que s'hagi jugat sense so (REC_AV només és cert mentre es grava) */
+let REC_AV=false; const musOn=()=>S.music||REC_AV, sfxOn=()=>S.sound||REC_AV;
 function applyVolumes(){
   if(!AU.ctx) return;
   const t=AU.ctx.currentTime;
-  AU.music.gain.setTargetAtTime(S.music?Math.pow(S.musicVol/100,1.3)*1.8*AU.duck:0,t,.25); // més fort: als altaveus del mòbil quedava massa fluix
-  AU.sfx.gain.setTargetAtTime(S.sound?.9:0,t,.05);
+  AU.music.gain.setTargetAtTime(musOn()?Math.pow((S.music?S.musicVol:70)/100,1.3)*1.8*AU.duck:0,t,.25); // més fort: als altaveus del mòbil quedava massa fluix
+  AU.sfx.gain.setTargetAtTime(sfxOn()?.9:0,t,.05);
   if(AU.ambG) AU.ambG.gain.setTargetAtTime(S.amb!=='cap'?Math.pow(S.ambVol/100,1.3)*4:0,t,.3);
 }
 function tone(t,f,type,peak,att,decay,lp,dest){
@@ -1230,7 +1233,7 @@ function scheduleMusic(){
   }
 }
 function startMusic(){
-  if(!S.music||!ensureAudio()||MUS.timer) return;
+  if(!musOn()||!ensureAudio()||MUS.timer) return;
   MUS.idx=0; MUS.start=AU.ctx.currentTime+.2; applyVolumes();
   MUS.timer=setInterval(scheduleMusic,100); scheduleMusic();
 }
@@ -1240,11 +1243,11 @@ document.addEventListener('visibilitychange',()=>{ if(AU.ctx) document.hidden?AU
 /* --- Efectes de so --- */
 const PENT=d=>60+[0,2,4,7,9][d%5]+12*Math.floor(d/5);
 function playNotes(v){ // una nota per combinació, més aguda com més alta
-  if(!S.sound||!ensureAudio()) return;
+  if(!sfxOn()||!ensureAudio()) return;
   const i=IDX.get(v); tone(AU.ctx.currentTime+.01,mtof(PENT(i+5)),'triangle',.14,.01,.45,2600,AU.sfx);
 }
 function chime(v){ // el so creix amb el nivell: una nota → dues o tres → un acord → acord ple → cosmos
-  if(!S.sound||!ensureAudio()) return;
+  if(!sfxOn()||!ensureAudio()) return;
   const [lv,rk]=lvOf(fxKeyOf(v)), t0=AU.ctx.currentTime+.02, F=d=>mtof(PENT(d)), out=AU.sfx;
   const bell=(t,f,pk,dec)=>{ tone(t,f,'sine',pk,.005,dec,0,out); tone(t,f*3,'sine',pk*.13,.005,dec*.35,0,out); };
   if(lv===1){ bell(t0,F(6+rk*2),.09+.008*rk,.55+.08*rk); return; }
@@ -2092,7 +2095,7 @@ function renderRank(){
   el.innerHTML=h;
   el.querySelectorAll('[data-l]').forEach(b=>{
     let t=null, x0=0, y0=0;
-    b.addEventListener('pointerdown',e=>{ x0=e.clientX; y0=e.clientY; clearTimeout(t); t=setTimeout(()=>{ b.dataset.lp='1'; lgEdit=lgEdit===b.dataset.l?null:b.dataset.l; renderRank(); },550); });
+    b.addEventListener('pointerdown',e=>{ x0=e.clientX; y0=e.clientY; clearTimeout(t); t=setTimeout(()=>{ b.dataset.lp='1'; lgEdit=lgEdit===b.dataset.l?null:b.dataset.l; renderRank(); },900); });
     b.addEventListener('pointermove',e=>{ if(Math.hypot(e.clientX-x0,e.clientY-y0)>6) clearTimeout(t); });
     ['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>clearTimeout(t)));
     b.addEventListener('contextmenu',e=>{ e.preventDefault(); clearTimeout(t); lgEdit=lgEdit===b.dataset.l?null:b.dataset.l; renderRank(); });
@@ -2100,7 +2103,7 @@ function renderRank(){
       const rm=e.target.closest('[data-rm]'); if(rm){ removeLeague(rm.dataset.rm); return; }
       lgEdit=null; perOpen=false; store.set('leagueSel',b.dataset.l); renderRank(); };
   });
-  const ch=el.querySelector('.chips'); if(ch){ sortable(ch,'[data-l]',els=>{ const ids=els.map(e=>e.dataset.l), L2=lgGet(); L2.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id)); lgSet(L2); renderRank(); toast(L('Ordre desat')); },null,true);
+  const ch=el.querySelector('.chips'); if(ch){ sortable(ch,'[data-l]',els=>{ const ids=els.map(e=>e.dataset.l), L2=lgGet(); L2.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id)); lgSet(L2); renderRank(); toast(L('Ordre desat')); },null,false);
     const on=ch.querySelector('.on'); if(on) ch.scrollLeft=Math.max(0,on.offsetLeft-(ch.clientWidth-on.offsetWidth)/2); }
   ['#lgAdd','#lgAdd2'].forEach(id=>{ const b=el.querySelector(id); if(b) b.onclick=addSheet; });
   const jn=el.querySelector('#lgJoin'); if(jn) jn.onclick=joinSheet;
@@ -2375,8 +2378,11 @@ function sortable(box,sel,onDone,handleSel,direct=false){
       if(e.button>0) return;
       const btn=e.target.closest('button'); if(btn&&btn!==item) return; // els botons de dins (✕) no arrosseguen
       const fromHandle=!!(handleSel&&e.target.closest(handleSel));
-      let x0=e.clientX,y0=e.clientY,active=false;
+      let x0=e.clientX,y0=e.clientY,active=false,moved=false;
       const timer=(fromHandle||direct)?null:setTimeout(()=>start(),330);
+      // 0.31.3 · un cop agafat (mantenint premut), el dit ja no desplaça la barra
+      const noScroll=ev=>{ if(active) ev.preventDefault(); };
+      item.addEventListener('touchmove',noScroll,{passive:false});
       function start(){ active=true; DRAGGING=true; item.classList.add('drag'); try{ item.setPointerCapture(e.pointerId); }catch(_){} if(navigator.vibrate) try{navigator.vibrate(12);}catch(_){} }
       if(fromHandle){ e.preventDefault(); start(); }
       const mv=ev=>{
@@ -2387,15 +2393,15 @@ function sortable(box,sel,onDone,handleSel,direct=false){
         const tgt=under&&under.closest(sel);
         if(tgt&&tgt!==item&&tgt.parentElement===item.parentElement){
           const r0=item.getBoundingClientRect(), list=[...item.parentElement.children];
-          if(list.indexOf(tgt)>list.indexOf(item)) tgt.after(item); else tgt.before(item);
+          if(list.indexOf(tgt)>list.indexOf(item)) tgt.after(item); else tgt.before(item); moved=true;
           const r1=item.getBoundingClientRect(); x0+=r1.left-r0.left-(parseFloat((item.style.transform.match(/-?[\d.]+/g)||[0,0])[0])||0)*0; y0+=r1.top-r0.top;
           item.style.transform=`translate(${ev.clientX-x0}px,${ev.clientY-y0}px)`;
         }
       };
       function stop(done){
-        clearTimeout(timer); document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); document.removeEventListener('pointercancel',up);
+        clearTimeout(timer); item.removeEventListener('touchmove',noScroll); document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); document.removeEventListener('pointercancel',up);
         if(active){ item.style.transform=''; item.classList.remove('drag'); DRAGGING=false; item.dataset.dragged='1'; setTimeout(()=>{ delete item.dataset.dragged; },80);
-          if(done) onDone([...item.parentElement.querySelectorAll(sel)]); }
+          if(done&&moved&&item.parentElement) onDone([...item.parentElement.querySelectorAll(sel)]); }
       }
       const up=()=>stop(true);
       document.addEventListener('pointermove',mv,{passive:false}); document.addEventListener('pointerup',up); document.addEventListener('pointercancel',up);
@@ -2624,6 +2630,8 @@ function replayRenderer(rec,cv){
   const frames=simulateGame(rec);
   const rules=rec.r0||rec.rules, {rows,cols}=dims(rules.size);
   const nick=(acctGet()&&acctGet().name)||store.get('myName','')||L('Jugador');
+  const day=rec.ts?fmtDay(rec.ts):''; // 0.31.3 · data de la partida
+  const who=day?nick+' · '+day:nick;
   const W=cv.width,H=cv.height;
   const g=cv.getContext('2d');
   /* Cronologia (com l'app 0.20.0): com a molt 30 s de moviments, tant si la partida en té 50 com 50.000. Els moviments normals
@@ -2658,7 +2666,7 @@ function replayRenderer(rec,cv){
     spiral(W/2-150,92,34,'#c9971c',5);
     g.fillStyle='#2b2820'; g.textAlign='center'; g.textBaseline='middle';
     g.font='700 64px Georgia,"Times New Roman",serif'; g.fillText(GAME,W/2+30,92);
-    g.font='600 30px system-ui,-apple-system,Segoe UI,Roboto,sans-serif'; g.fillStyle='#7a6e58'; g.fillText(nick,W/2,160);
+    g.font='600 30px system-ui,-apple-system,Segoe UI,Roboto,sans-serif'; g.fillStyle='#7a6e58'; g.fillText(who,W/2,160);
     g.fillStyle='#fffaf0'; rr(56,200,W-112,100,24); g.fill();
     g.fillStyle='#7a6e58'; g.font='600 22px system-ui,sans-serif'; g.fillText(L('PUNTS').toUpperCase(),W/2-150,228); g.fillText(L('FITXA MÀXIMA').toUpperCase(),W/2+150,228);
     g.fillStyle='#9a6a10'; g.font='800 50px system-ui,sans-serif'; g.fillText(nf(score),W/2-150,268);
@@ -2692,7 +2700,7 @@ function replayRenderer(rec,cv){
     spiral(W/2,380,60,'#c9971c',7);
     g.fillStyle='#1d2a24'; g.textAlign='center'; g.textBaseline='middle';
     g.font='700 78px Georgia,"Times New Roman",serif'; g.fillText(GAME,W/2,480);
-    g.font='600 30px system-ui,sans-serif'; g.fillStyle='#6b6158'; g.fillText(nick,W/2,540);
+    g.font='600 30px system-ui,sans-serif'; g.fillStyle='#6b6158'; g.fillText(who,W/2,540);
     g.fillStyle='#9a6a10'; g.font='800 62px system-ui,sans-serif'; g.fillText(nf(rec.score),W/2,615);
     g.fillStyle='#6b6158'; g.font='600 24px system-ui,sans-serif'; g.fillText(L('punts'),W/2,660);
     disc(rec.max,W/2-120,880,1.05);
@@ -2736,11 +2744,17 @@ function makeVideoGo(rec,mime){
   $('#sheetBody .vidwrap').appendChild(cv);
   const stream=cv.captureStream(30), chunks=[];
   /* 0.30.0 · vídeo amb so: la música i els efectes del joc es graven en directe (sense el so ambient ni la veu del narrador,
-     que no passa per aquí). Si Música i Efectes estan apagats, el vídeo surt mut. */
-  let tap=null; const actx=(S.music||S.sound)?ensureAudio():null;
+     que no passa per aquí). 0.31.3 · sempre amb música i efectes, encara que estiguin apagats; si tots dos ho estan,
+     es graven però no sonen pels altaveus. */
+  let tap=null, muted=false; const actx=ensureAudio(), wasMusic=!!MUS.timer;
   if(actx&&actx.createMediaStreamDestination){ try{ actx.resume(); tap=actx.createMediaStreamDestination(); AU.master.connect(tap);
-    stream.addTrack(tap.stream.getAudioTracks()[0]); if(AU.ambG) AU.ambG.gain.setTargetAtTime(0,actx.currentTime,.05); startMusic(); }catch(e){ tap=null; } }
-  const untap=()=>{ if(tap){ try{ AU.master.disconnect(tap); }catch(e){} tap=null; applyVolumes(); } };
+    if(!S.music&&!S.sound){ try{ AU.master.disconnect(actx.destination); muted=true; }catch(e){} }
+    REC_AV=true; applyVolumes();
+    stream.addTrack(tap.stream.getAudioTracks()[0]); if(AU.ambG) AU.ambG.gain.setTargetAtTime(0,actx.currentTime,.05); startMusic(); }catch(e){ tap=null; REC_AV=false; } }
+  const untap=()=>{ if(tap){ try{ AU.master.disconnect(tap); }catch(e){} tap=null; }
+    if(REC_AV){ REC_AV=false; if(!S.music&&!wasMusic) stopMusic(); }
+    if(muted){ muted=false; setTimeout(()=>{ try{ AU.master.connect(AU.ctx.destination); }catch(e){} },600); }
+    applyVolumes(); };
   let recd; try{ recd=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2500000}); }catch(e){ recd=new MediaRecorder(stream); }
   recd.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
   let cancelled=false;
