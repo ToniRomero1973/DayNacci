@@ -671,7 +671,7 @@ input[type=range]{accent-color:var(--gold);height:3px}
 <script>
 "use strict";
 /* Versió 0.X.Y (vegeu CHANGELOG.md): 0 fins al llançament · X canvi important · Y retoc */
-const VERSION='0.32.0';
+const VERSION='0.32.3';
 /* ================= MOTOR (sense DOM) ================= */
 const SERIES=(()=>{ const s=[1,2]; while(s[s.length-1]<Number.MAX_SAFE_INTEGER/2) s.push(s[s.length-1]+s[s.length-2]); return s; })(); // fins a ~4·10^15: cap fitxa es queda sense parella
 const IDX=new Map(SERIES.map((v,i)=>[v,i]));
@@ -2664,13 +2664,14 @@ function replayRenderer(rec,cv){
   const W=cv.width,H=cv.height;
   const g=cv.getContext('2d');
   /* Cronologia (com l'app 0.20.0): com a molt 30 s de moviments, tant si la partida en té 50 com 50.000. Els moviments normals
-     van de pressa (a les partides llargues, a salts); cada fitxa màxima nova s'alenteix i es veu sencera, i l'última, la rècord, encara més. */
-  const N=frames.length-1, INTRO=.9, OUTRO=3.2, MAXPLAY=30;
+     van de pressa (a les partides llargues, a salts); cada fitxa màxima nova s'alenteix i es veu sencera, i l'última, la rècord, encara més.
+     0.32.3 · tot 4 vegades més lent (SLOW): l'1× d'ara és l'antic 1×/4, perquè els sons de les unions no tapin la música. */
+  const SLOW=4, N=frames.length-1, INTRO=.9, OUTRO=3.2, MAXPLAY=30*SLOW;
   const keys=[]; for(let i=1;i<=N;i++) if(frames[i].newMax) keys.push(i);
-  const lastKey=keys.length?keys[keys.length-1]:-1, kd=keys.length?Math.min(1.1,9/keys.length):0;
+  const lastKey=keys.length?keys[keys.length-1]:-1, kd=keys.length?Math.min(1.1,9/keys.length)*SLOW:0;
   const dur=new Float64Array(N+1); let keyTotal=0;
-  keys.forEach(i=>{ dur[i]=i===lastKey?kd+1.2:kd; keyTotal+=dur[i]; });
-  const normal=N-keys.length, room=Math.max(2,MAXPLAY-keyTotal), each=normal?Math.min(.32,room/normal):0;
+  keys.forEach(i=>{ dur[i]=i===lastKey?kd+1.2*SLOW:kd; keyTotal+=dur[i]; });
+  const normal=N-keys.length, room=Math.max(2*SLOW,MAXPLAY-keyTotal), each=normal?Math.min(.32*SLOW,room/normal):0;
   for(let i=1;i<=N;i++) if(!dur[i]) dur[i]=each;
   const starts=new Float64Array(N+2); for(let i=1;i<=N;i++) starts[i+1]=starts[i]+dur[i];
   const playTime=N?starts[N+1]:0, T=INTRO+playTime+OUTRO;
