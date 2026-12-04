@@ -236,7 +236,7 @@ header h1#hd,header h1[aria-label]{flex:1;display:flex;justify-content:center;ma
 #gameSeal{margin:6px 0 2px}
 #brand{position:fixed;inset:0;z-index:90;background:#000;display:flex;align-items:center;justify-content:center;transition:opacity .8s cubic-bezier(.4,0,.2,1),transform .8s cubic-bezier(.4,0,.2,1)}
 #brand svg{width:min(80vw,46vh);height:auto} #brand.out{opacity:0;transform:scale(1.05);pointer-events:none}
-.seal{display:flex;justify-content:center;margin-top:10px}.seal span{display:flex;color:var(--ink)}
+.seal{display:flex;justify-content:center;margin-top:10px}.seal span{width:34px;height:34px;border-radius:50%;background:#000;display:flex;align-items:center;justify-content:center}
 #splash{position:fixed;inset:0;z-index:60;background:#1d2a24;display:none;overflow:hidden;transition:opacity .6s ease}
 #splash.on{display:block} #splash.out{opacity:0}
 #spBg{position:absolute;inset:0;perspective:900px}
@@ -573,7 +573,7 @@ input[type=range]{accent-color:var(--gold);height:3px}
       <button class="navrow act" id="btnNew" data-i18n="Començar una partida nova">Començar una partida nova</button>
       <button class="navrow act" id="btnTut" data-i18n="Torna a veure el tutorial">Torna a veure el tutorial</button>
       <div class="verline"><span class="small" id="verLink"><span data-i18n="Versió">Versió</span> <span class="ver"></span></span></div>
-      <div class="seal" id="brandSeal"><span><svg viewBox="0 0 1024 1024" width="20" height="20" aria-hidden="true"><polygon points="112,147 376,329 376,455" fill="currentColor"/><polygon points="112,147 376,455 344,476 180,388" fill="currentColor" opacity=".6"/><polygon points="912,147 648,329 648,455" fill="currentColor"/><polygon points="912,147 648,455 680,476 844,388" fill="currentColor" opacity=".6"/><polygon points="112,877 376,695 376,569" fill="currentColor"/><polygon points="112,877 376,569 344,548 180,636" fill="currentColor" opacity=".6"/><polygon points="912,877 648,695 648,569" fill="currentColor"/><polygon points="912,877 648,569 680,548 844,636" fill="currentColor" opacity=".6"/></svg></span></div>
+      <div class="seal" id="brandSeal"><span><svg viewBox="0 0 1024 1024" width="22" height="22" aria-hidden="true"><polygon points="112,147 376,329 376,455" fill="#F7F7F7"/><polygon points="112,147 376,455 344,476 180,388" fill="#CFCFCF"/><polygon points="912,147 648,329 648,455" fill="#F7F7F7"/><polygon points="912,147 648,455 680,476 844,388" fill="#CFCFCF"/><polygon points="112,877 376,695 376,569" fill="#F7F7F7"/><polygon points="112,877 376,569 344,548 180,636" fill="#CFCFCF"/><polygon points="912,877 648,695 648,569" fill="#F7F7F7"/><polygon points="912,877 648,569 680,548 844,636" fill="#CFCFCF"/></svg></span></div>
     </div>
 
     <div class="spage" data-sec="sound">
@@ -681,7 +681,7 @@ input[type=range]{accent-color:var(--gold);height:3px}
 <script>
 "use strict";
 /* Versió 0.X.Y (vegeu CHANGELOG.md): 0 fins al llançament · X canvi important · Y retoc */
-const VERSION='0.46.0';
+const VERSION='0.46.3';
 /* ================= MOTOR (sense DOM) ================= */
 const SERIES=(()=>{ const s=[1,2]; while(s[s.length-1]<Number.MAX_SAFE_INTEGER/2) s.push(s[s.length-1]+s[s.length-2]); return s; })(); // fins a ~4·10^15: cap fitxa es queda sense parella
 const IDX=new Map(SERIES.map((v,i)=>[v,i]));
