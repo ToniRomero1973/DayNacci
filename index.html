@@ -689,7 +689,7 @@ input[type=range]{accent-color:var(--gold);height:3px}
 <script>
 "use strict";
 /* Versió 0.X.Y (vegeu CHANGELOG.md): 0 fins al llançament · X canvi important · Y retoc */
-const VERSION='0.48.3';
+const VERSION='0.48.4';
 /* ================= MOTOR (sense DOM) ================= */
 const SERIES=(()=>{ const s=[1,2]; while(s[s.length-1]<Number.MAX_SAFE_INTEGER/2) s.push(s[s.length-1]+s[s.length-2]); return s; })(); // fins a ~4·10^15: cap fitxa es queda sense parella
 const IDX=new Map(SERIES.map((v,i)=>[v,i]));
@@ -1369,7 +1369,8 @@ function figBurst(name,lv,v,rm){
   let x=innerWidth/2, y=innerHeight*.4;
   if(lv<=2){ const b=$('#board').getBoundingClientRect(); x=b.left+b.width/2; y=b.top+b.height/2; }
   el.style.left=x+'px'; el.style.top=y+'px'; document.body.appendChild(el);
-  const w=el.offsetWidth, maxW=innerWidth-24; if(w>maxW) el.style.fontSize=([0,22,26,32,38,46][lv]*maxW/w)+'px';
+  el.style.letterSpacing='.2em'; const w=el.offsetWidth, maxW=(innerWidth-16)/1.2; el.style.letterSpacing=''; // ha de cabre amb 0,2 em i a l'escala 1,15 (com l'app 0.48.4)
+  if(w>maxW) el.style.fontSize=([0,22,26,32,38,46][lv]*maxW/w)+'px';
   const hold=[0,900,1000,1200,1500,1800][lv], IN=400, OUT=300, T=IN+hold+OUT, delay=lv===5?380:0, f=t=>t/T;
   const ka=rm?[{opacity:0},{opacity:1,offset:f(160)},{opacity:1,offset:f(IN+hold)},{opacity:0}]
     :[{opacity:0,scale:.6,letterSpacing:'.05em',translate:'-50% -50%',filter:'blur(0px)'},
