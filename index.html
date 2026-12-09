@@ -682,7 +682,7 @@ input[type=range]{accent-color:var(--gold);height:3px}
 <script>
 "use strict";
 /* Versió 0.X.Y (vegeu CHANGELOG.md): 0 fins al llançament · X canvi important · Y retoc */
-const VERSION='0.46.6';
+const VERSION='0.46.7';
 /* ================= MOTOR (sense DOM) ================= */
 const SERIES=(()=>{ const s=[1,2]; while(s[s.length-1]<Number.MAX_SAFE_INTEGER/2) s.push(s[s.length-1]+s[s.length-2]); return s; })(); // fins a ~4·10^15: cap fitxa es queda sense parella
 const IDX=new Map(SERIES.map((v,i)=>[v,i]));
@@ -1344,7 +1344,8 @@ function praise(v,delay,peak,force){
 
 /* ================= EFECTES DE NÚMERO NOU (canvas sobre el tauler) ================= */
 const fxC=$('#fx'); let fxX=fxC.getContext('2d'), fxW=0, fxH=0;
-const FX={p:[],c:[],raf:0,last:0}, GA=Math.PI*(3-Math.sqrt(5)), R=Math.random;
+let FX={p:[],c:[],raf:0,last:0}, R=Math.random; const GA=Math.PI*(3-Math.sqrt(5)); // FX i R es canvien un moment per fer els efectes del vídeo (0.46.7)
+const fxLater=(f,ms)=>FX.vid?FX.tq.push({t:FX.now+ms/1000,f}):setTimeout(f,ms); // al vídeo, el temps és el del fotograma
 function fxResize(w,h){
   const d=Math.min(window.devicePixelRatio||1,2);
   fxC.width=w*d; fxC.height=h*d; fxC.style.width=w+'px'; fxC.style.height=h+'px';
@@ -1362,9 +1363,13 @@ function fxFull(on){
     FX.full=true; fxC.classList.add('full'); fxResize(innerWidth,innerHeight); return [r.left,r.top]; }
   FX.full=false; fxC.classList.remove('full'); fxResize(FX.bw||fxW,FX.bh||fxH); return [0,0];
 }
-function kick(){ if(!FX.raf){ FX.last=performance.now(); FX.raf=requestAnimationFrame(fxLoop); } }
+function kick(){ if(!FX.vid&&!FX.raf){ FX.last=performance.now(); FX.raf=requestAnimationFrame(fxLoop); } }
 function fxLoop(now){
   const dt=Math.min(.05,(now-FX.last)/1000), g=fxX; FX.last=now; g.clearRect(0,0,fxW,fxH);
+  fxStep(g,dt);
+  if(FX.p.length||FX.c.length) FX.raf=requestAnimationFrame(fxLoop); else { FX.raf=0; g.clearRect(0,0,fxW,fxH); if(FX.full&&!FX.sky) fxFull(false); }
+}
+function fxStep(g,dt){ // avança dt segons i dibuixa (el joc i el vídeo)
   FX.c=FX.c.filter(c=>{ c.t+=dt; if(c.t<0) return true; const p=c.t/c.dur; if(p>=1) return false;
     g.save(); c.draw(g,p,c.t); g.restore(); return true; });
   FX.p=FX.p.filter(q=>{
@@ -1375,7 +1380,6 @@ function fxLoop(now){
     const lp=q.age/q.life; let a=q.alpha*(lp<.12?lp/.12:lp>.7?(1-lp)/.3:1);
     if(q.blink) a*=.5+.5*Math.sin(q.age*q.blink+q.ph);
     drawPart(g,q,a,lp); return true; });
-  if(FX.p.length||FX.c.length) FX.raf=requestAnimationFrame(fxLoop); else { FX.raf=0; g.clearRect(0,0,fxW,fxH); if(FX.full&&!FX.sky) fxFull(false); }
 }
 const DAYC=new Map(); let tintCx=null;
 function dayTint(c){ // de dia, les espurnes clares es tinten de dorat perquè es vegin sobre el beix
@@ -1387,7 +1391,7 @@ function dayTint(c){ // de dia, les espurnes clares es tinten de dorat perquè e
 }
 function drawPart(g,q,a,lp){
   g.save(); g.globalAlpha=Math.max(0,Math.min(1,a)); g.translate(q.x,q.y); g.rotate(q.rot);
-  const night=document.documentElement.dataset.theme==='nit'||FX.sky;
+  const night=FX.vid?FX.sky:document.documentElement.dataset.theme==='nit'||FX.sky; // el vídeo és de dia, llevat del cel fosc
   if(q.glow&&night) g.globalCompositeOperation='lighter';
   g.fillStyle=g.strokeStyle=night?q.color:dayTint(q.color); const s=q.size*(1+q.grow*lp);
   g.beginPath();
@@ -1489,10 +1493,10 @@ const EFFECTS={
   377:()=>{ for(let k=0;k<9;k++) flower(fxW*(.15+.7*R()),fxH*(.15+.7*R()),24+R()*14,k*.07,['#f2b8c0','#e8c35a','#c9a3e0','#fff','#f08a5d'][k%5]); },
   610:(x,y)=>{ for(let k=1;k<=144;k++){ const an=k*GA, r=8*Math.sqrt(k); part({x,y,vx:Math.cos(an)*r*1.6,vy:Math.sin(an)*r*1.6,drag:1.6,
       delay:k*.005,size:3.2,life:1.4,glow:true,color:`hsl(${(k*5)%360},80%,65%)`}); } },
-  987:()=>{ [0,.3,.6].forEach((d,i)=>setTimeout(()=>burst(fxW*(.25+.25*i),fxH*(.3+.2*R()),40,null,1.2),d*1000)); },
+  987:()=>{ [0,.3,.6].forEach((d,i)=>fxLater(()=>burst(fxW*(.25+.25*i),fxH*(.3+.2*R()),40,null,1.2),d*1000)); },
   1597:()=>tree(fxW/2,fxH,fxH*.27,1.9),
   2584:()=>galaxy(1.9,220),
-  4181:()=>{ sunflower(fxW/2,fxH/2,Math.min(fxW,fxH)*.34); setTimeout(()=>burst(fxW/2,fxH/2,60,['#ffd56b','#fff2b0','#ffb347'],1.4),700); },
+  4181:()=>{ sunflower(fxW/2,fxH/2,Math.min(fxW,fxH)*.34); fxLater(()=>burst(fxW/2,fxH/2,60,['#ffd56b','#fff2b0','#ffb347'],1.4),700); },
   6765:()=>{ aurora(1.9); goldSpiral(fxW/2,fxH/2,1.6); EFFECTS[233](); },
   10946:()=>{ galaxy(1.9,260); EFFECTS[987](); EFFECTS[89](); },
   17711:()=>constellation(3),
@@ -1517,7 +1521,7 @@ function constellation(dur){
     pts.forEach(([x,y],i)=>{ const on=Math.min(1,Math.max(0,p*10-i*.9)); if(!on) return; const r=(5+3*Math.sin(t*5+i))*on;
       g.globalAlpha=a; g.fillStyle='#fffbe0'; g.beginPath(); g.moveTo(x,y-r*2.2); g.quadraticCurveTo(x,y,x+r*2.2,y); g.quadraticCurveTo(x,y,x,y+r*2.2); g.quadraticCurveTo(x,y,x-r*2.2,y); g.quadraticCurveTo(x,y,x,y-r*2.2); g.fill(); });
   });
-  setTimeout(()=>pts.forEach(([x,y])=>burst(x,y,8,['#fffbe0','#f3d98a'],.5)),dur*620);
+  fxLater(()=>pts.forEach(([x,y])=>burst(x,y,8,['#fffbe0','#f3d98a'],.5)),dur*620);
 }
 function eclipse(dur){
   const cx=fxW/2, cy=fxH*.42, r=Math.min(fxW,fxH)*.17;
@@ -1533,7 +1537,7 @@ function eclipse(dur){
     g.globalCompositeOperation='source-over'; const mx=cx+(p-.5)*r*5.2;
     g.fillStyle='#07060f'; g.beginPath(); g.arc(mx,cy,r*1.02,0,7); g.fill();
   });
-  setTimeout(()=>{ burst(fxW/2+Math.min(fxW,fxH)*.17*.7,fxH*.42-Math.min(fxW,fxH)*.17*.7,40,['#fffbe0','#ffe08a'],1.1); },dur*640);
+  fxLater(()=>{ burst(fxW/2+Math.min(fxW,fxH)*.17*.7,fxH*.42-Math.min(fxW,fxH)*.17*.7,40,['#fffbe0','#ffe08a'],1.1); },dur*640);
 }
 function nebula(dur){
   const cl=Array.from({length:14},(_,k)=>({x:fxW*(.2+.6*R()),y:fxH*(.2+.6*R()),r:Math.min(fxW,fxH)*(.16+.18*R()),c:['255,120,190','150,110,255','90,210,220','255,190,120'][k%4],ph:R()*6}));
@@ -1555,7 +1559,7 @@ function supernova(dur){
       g.shadowColor=g.strokeStyle; g.shadowBlur=14; g.beginPath(); g.arc(cx,cy,M*.6*Math.pow(q,.7),0,7); g.stroke(); });
     const core=Math.max(0,1-p/.5); if(core>0){ g.globalAlpha=core; g.fillStyle='#fffbe9'; g.beginPath(); g.arc(cx,cy,18+30*(1-core),0,7); g.fill(); }
   });
-  setTimeout(()=>{ for(let k=0;k<90;k++){ const an=R()*6.283, sp=60+R()*220;
+  fxLater(()=>{ for(let k=0;k<90;k++){ const an=R()*6.283, sp=60+R()*220;
     part({x:cx,y:cy,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp,drag:1.1,ay:26,shape:'petal',rot:an,size:3+R()*2.5,life:1.4+R()*.6,glow:true,color:['#ffe08a','#fff2b0','#e8c35a','#cfe3ff'][k%4]}); } },dur*380);
 }
 function goldenRatio(dur){
@@ -1582,7 +1586,7 @@ function goldenRatio(dur){
     const tx=Math.max(0,Math.min(1,(p-.7)/.12)); if(tx>0){ g.globalAlpha=a*tx; g.fillStyle='#ffe08a'; g.font=`700 ${Math.round(Math.min(fxW,fxH)*.09)}px system-ui,sans-serif`; g.textAlign='center';
       g.fillText((1.618).toLocaleString(LOC(),{minimumFractionDigits:3})+'…',fxW/2,oy+H*sc+Math.min(fxW,fxH)*.13); }
   });
-  setTimeout(()=>{ const [x,y]=P(x0+W/2,y0+H/2); burst(x,y,50,['#ffe08a','#fff2b0'],1.3); },dur*720);
+  fxLater(()=>{ const [x,y]=P(x0+W/2,y0+H/2); burst(x,y,50,['#ffe08a','#fff2b0'],1.3); },dur*720);
 }
 let ORBIMG=null;
 function orbitGlyphs(dur){
@@ -1613,6 +1617,38 @@ let skyT=0;
 function fxSky(lv,ms){ const e=$('#fxSky'); e.classList.toggle('l5',lv===5); e.classList.add('on'); FX.sky=true; clearTimeout(skyT);
   skyT=setTimeout(()=>{ e.classList.remove('on'); setTimeout(()=>{ FX.sky=false; if(!FX.raf&&FX.full) fxFull(false); },700); },ms); }
 function fxFlash(){ const e=$('#fxFlash'); e.classList.add('on'); setTimeout(()=>e.classList.remove('on'),70); }
+/* 0.46.7 · L'efecte del número nou dins el vídeo de la partida (com l'app 0.46.7). El mateix motor, amb atzar de llavor fixa i
+   temps del fotograma (passos de 1/60 s; si el fotograma és anterior, torna a començar). Es dibuixa en espai de mòbil (390 d'ample)
+   escalat a l'ample del vídeo: nivells 1–2 damunt del tauler, 3–5 a tota la pantalla; cel fosc als nivells 4–5 i flaix al 5. */
+function fxVideoClip(v,x,y,bx,by,BW,BH,W,H,cell,seed){
+  const k=fxKeyOf(v); if(!EFFECTS[k]) return null;
+  const [lv,rk]=lvOf(k), s=W/390, full=lv>=3, ox=full?0:bx, oy=full?0:by, lw=full?W:BW, lh=full?H:BH;
+  const layer=document.createElement('canvas'); layer.width=Math.ceil(lw); layer.height=Math.ceil(lh);
+  const lg=layer.getContext('2d'), nul=(()=>{ const c=document.createElement('canvas'); c.width=c.height=1; return c.getContext('2d'); })();
+  const sky=lv>=4?(lv===5?(k===196418?3600:k===121393?3300:3000):2300)/1000:0, delay=lv===5?.38:0, DT=1/60;
+  let st=null;
+  const reset=()=>{ st={fx:{p:[],c:[],vid:true,tq:[],now:0,sky:false},R:seeded(seed),now:0,on:false}; };
+  const step=(g,dt)=>{ const sv=[FX,fxW,fxH,R,cellPx,FXS]; FX=st.fx; fxW=lw/s; fxH=lh/s; R=st.R; cellPx=cell/s;
+    try{ FX.now=st.now; FX.sky=sky>0&&st.now<sky+.7;
+      if(!st.on&&st.now>=delay){ st.on=true; FXS={t:lv===5?1:[1,.62,.95,1.1,1.3,1][lv]*(1+.04*rk), s:[1,1,1.05,1.15,1.25,1.35][lv]*(1+.07*rk)};
+        try{ EFFECTS[k]((x-ox)/s,(y-oy)/s); }catch(e){} FXS={t:1,s:1}; }
+      FX.tq=FX.tq.filter(q=>{ if(q.t>st.now) return true; try{ q.f(); }catch(e){} return false; });
+      fxStep(g,dt);
+    } finally { [FX,fxW,fxH,R,cellPx,FXS]=sv; } };
+  const ez=t=>{ t=Math.max(0,Math.min(1,t)); return t*t*(3-2*t); };
+  return { draw(g,e){
+    if(!st||e<st.now-1e-6) reset();
+    while(st.now+DT<=e+1e-9){ st.now+=DT; step(nul,DT); }
+    if(sky){ const op=(lv===5?.95:.84)*(e<sky?ez(e/.7):1-ez((e-sky)/.7));
+      if(op>0){ const cx=W/2, cy=H*.42, gr=g.createRadialGradient(cx,cy,0,cx,cy,Math.hypot(Math.max(cx,W-cx),Math.max(cy,H-cy)));
+        if(lv===5){ gr.addColorStop(0,'#3d2566'); gr.addColorStop(.55,'#180e30'); gr.addColorStop(1,'#04030a'); }
+        else { gr.addColorStop(0,'#2d3f72'); gr.addColorStop(.58,'#151c38'); gr.addColorStop(1,'#090c1b'); }
+        g.save(); g.globalAlpha=op; g.fillStyle=gr; g.fillRect(0,0,W,H); g.restore(); } }
+    lg.setTransform(1,0,0,1,0,0); lg.clearRect(0,0,layer.width,layer.height); lg.setTransform(s,0,0,s,0,0);
+    step(lg,0); g.drawImage(layer,ox,oy);
+    if(lv===5){ const op=e<.07?.9:.9*(1-ez((e-.07)/.45)); if(op>0){ g.save(); g.globalAlpha=op; g.fillStyle='#fffbe9'; g.fillRect(0,0,W,H); g.restore(); } }
+  } };
+}
 const praiseDelay=v=>[650,650,1100,1500,2000,2700][lvOf(fxKeyOf(v))[0]];
 /* opt.screen: x i y ja són de la pantalla (col·lecció); opt.full: força tota la pantalla */
 function milestone(v,x,y,opt={}){
@@ -2827,6 +2863,15 @@ function replayRenderer(rec,cv,full){ // full (0.33.0): partida sencera, sense t
     g.textAlign='center'; g.font='700 30px system-ui,sans-serif'; g.fillStyle='#f3d27a'; g.fillText(L('Fitxes que creixen en espiral'),W/2,1060);
     g.globalAlpha=1;
   }
+  // 0.46.7 · l'efecte de cada número nou, des de l'instant de la combinació (t=.7 del lliscament)
+  const fxAt=i=>starts[i]+.7*Math.min(dur[i],ANIM); let fxc=null;
+  function fxFrame(u){
+    let i=-1; for(const k of keys){ if(fxAt(k)<=u) i=k; else break; }
+    if(i<0||u-fxAt(i)>6) return;
+    if(!fxc||fxc.i!==i){ const f=frames[i], m=f.merged.find(q=>q.v===f.newMax), [x,y]=m?P(m.r,m.c):[W/2,by+BH/2];
+      fxc=fxVideoClip(f.newMax,x,y,bx,by,BW,BH,W,H,cell,'fx'+(rec.ts||0)+':'+i)||{draw(){}}; fxc.i=i; }
+    fxc.draw(g,u-fxAt(i));
+  }
   function render(tm){
     if(tm<INTRO){ drawState(frames[0],0); g.fillStyle=`rgba(243,234,216,${1-tm/INTRO})`; g.fillRect(0,0,W,H); return; }
     const u=tm-INTRO;
@@ -2834,7 +2879,7 @@ function replayRenderer(rec,cv,full){ // full (0.33.0): partida sencera, sense t
       let lo=1, hi=N; while(lo<hi){ const mid=(lo+hi+1)>>1; if(starts[mid]<=u) lo=mid; else hi=mid-1; }
       const i=lo, f=frames[i];
       if(dur[i]>=.1&&f.mv&&f.mv.length) drawStep(f,frames[i-1],Math.min(1,Math.max(0,(u-starts[i])/Math.min(dur[i],ANIM))),i); else drawState(f,i);
-      return; }
+      fxFrame(u); return; }
     outro((u-playTime)/OUTRO);
   }
   /* So (com l'app 0.30.0): un esdeveniment per moviment amb combinacions, a intro + inici + min(.12, durada·.4);
