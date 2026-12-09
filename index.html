@@ -70,9 +70,8 @@ button:active{transform:scale(.96)}
 .figmark{position:absolute;inset:0;display:grid;place-items:center;font-weight:800;color:var(--goldT);pointer-events:none;z-index:1;opacity:0;white-space:nowrap;line-height:1;font-variant-numeric:tabular-nums}
 .figring{position:absolute;inset:0;border-radius:50%;border:3px solid #E8B84A;pointer-events:none;opacity:0}
 .figflash{position:absolute;inset:0;border-radius:inherit;background:#fff;pointer-events:none;z-index:5;opacity:0}
-#figLine{position:relative;width:100%;max-width:428px;height:20px;margin:4px auto 0}#figLine.nostrip{height:0;margin:0 auto}
-.figname{position:absolute;top:0;white-space:nowrap;font-size:15px;font-weight:600;letter-spacing:.12em;line-height:20px;color:var(--goldT);pointer-events:none;opacity:0}
-#figLine.nostrip .figname{top:8px}
+/* 0.48.3 · el nom del número nou esclata amb l'efecte (proposta del Steve) */
+.figburst{position:fixed;left:0;top:0;z-index:60;pointer-events:none;white-space:nowrap;font-weight:700;color:#E8C35A;line-height:1;text-shadow:0 0 18px rgba(232,195,90,.6);opacity:0;translate:-50% -50%}
 #fx{position:absolute;left:0;top:0;pointer-events:none;z-index:5}
 #fx.full{position:fixed!important;left:0;top:0;z-index:58}
 #fxSky{position:fixed;inset:0;pointer-events:none;z-index:19;opacity:0;transition:opacity .7s ease;background:radial-gradient(circle at 50% 42%,#2d3f72 0%,#151c38 58%,#090c1b 100%)}
@@ -221,7 +220,7 @@ table.kt{font-size:13px} table.kt td,table.kt th{padding:6px 3px}
   font-size:14px;z-index:40;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
 #toast.on{opacity:1}
 .vidwrap{display:flex;justify-content:center;margin:8px 0}
-.vidwrap canvas{width:min(46vw,200px);height:auto;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.vidwrap canvas,.vidwrap video{width:min(46vw,200px);height:auto;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.25);background:#000}
 a.dl{display:inline-block;padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-decoration:none;font-weight:700}
 .avatar{border-radius:50%;background:var(--jade);color:#fff;display:grid;place-items:center;font-weight:800;flex-shrink:0;margin:0 auto}
 .avbtn{border:0;background:none;padding:0;border-radius:50%}
@@ -560,7 +559,7 @@ input[type=range]{accent-color:var(--gold);height:3px}
     <div id="fxSky"></div><div id="fxFlash"></div>
     <div id="boardWrap"><div id="board"></div><canvas id="fx"></canvas>
       <div id="reveal" aria-live="polite"><svg class="glyph" viewBox="0 0 100 100" aria-hidden="true"></svg><div class="rn"></div><div class="rv"></div></div></div>
-    <div id="seqStrip" hidden></div><div id="figLine" class="nostrip"></div>
+    <div id="seqStrip" hidden></div>
   </div>
   </div>
   <div class="hint" id="quota"></div>
@@ -690,7 +689,7 @@ input[type=range]{accent-color:var(--gold);height:3px}
 <script>
 "use strict";
 /* Versió 0.X.Y (vegeu CHANGELOG.md): 0 fins al llançament · X canvi important · Y retoc */
-const VERSION='0.48.2';
+const VERSION='0.48.3';
 /* ================= MOTOR (sense DOM) ================= */
 const SERIES=(()=>{ const s=[1,2]; while(s[s.length-1]<Number.MAX_SAFE_INTEGER/2) s.push(s[s.length-1]+s[s.length-2]); return s; })(); // fins a ~4·10^15: cap fitxa es queda sense parella
 const IDX=new Map(SERIES.map((v,i)=>[v,i]));
@@ -1035,7 +1034,7 @@ function tileCenter(id){
 }
 
 function layout(full){
-  const w=Math.min(window.innerWidth-32,428), h=window.innerHeight-300-(S.seqHint?66:0); // 0.48.1 · fila 34 + 4 + línia del nom 20
+  const w=Math.min(window.innerWidth-32,428), h=window.innerHeight-300-(S.seqHint?44:0);
     const big=Math.max(G.rows,G.cols)>=5; gapPx=big?8:10;
   cellPx=Math.max(40,Math.floor(Math.min((w-(G.cols+1)*gapPx)/G.cols,(Math.max(h,240)-(G.rows+1)*gapPx)/G.rows)));
   const b=$('#board');
@@ -1090,7 +1089,7 @@ const SEQ_ALL=[0,1,...SERIES.filter(v=>v<=196418)];
 let seqMax=-1;
 function paintSeq(){
   const el=$('#seqStrip'); if(!el) return;
-  const on=!!S.seqHint&&!(G&&G.tut); el.hidden=!on; const fl=$('#figLine'); if(fl) fl.classList.toggle('nostrip',!on); if(!on){ seqMax=-1; return; }
+  const on=!!S.seqHint&&!(G&&G.tut); el.hidden=!on; if(!on){ seqMax=-1; return; }
   const max=maxOf(G.grid), idx=Math.max(0,SEQ_ALL.lastIndexOf(max));
   if(!el.childElementCount) el.innerHTML=SEQ_ALL.map(v=>`<span><i>${nf(v)}</i></span>`).join('');
   if(max===seqMax) return;
@@ -1266,6 +1265,10 @@ function startMusic(){
   MUS.idx=0; MUS.start=AU.ctx.currentTime+.2; applyVolumes();
   MUS.timer=setInterval(scheduleMusic,100); scheduleMusic();
 }
+function startMusicA(){ // 0.48.3 · la cançó des de la part A (la melodia), sense l'entrada de baix i bateria: per al clip
+  if(!ensureAudio()) return; clearInterval(MUS.timer); MUS.idx=MUS.loopIdx; MUS.start=AU.ctx.currentTime+.05-beatTime(MUS.loop); applyVolumes();
+  MUS.timer=setInterval(scheduleMusic,100); scheduleMusic();
+}
 function stopMusic(){ clearInterval(MUS.timer); MUS.timer=null; applyVolumes(); }
 document.addEventListener('visibilitychange',()=>{ if(AU.ctx) document.hidden?AU.ctx.suspend():AU.ctx.resume(); });
 
@@ -1331,14 +1334,14 @@ function endCountDone(pop){
   if(pop&&!RM.matches){ const b=$('#ovBig'); if(b&&b.animate) b.animate([{scale:1.12},{scale:1}],{duration:180,easing:'ease-out'}); }
 }
 document.addEventListener('pointerdown',e=>{ const p=$('#overPanel'); if(p&&p.classList.contains('on')&&p.contains(e.target)&&OVER&&OVER.cnt&&!OVER.cnt.done) endCountDone(true); },true);
-/* Número nou: el nom sota la fila de la sèrie (o a 8 px sota el tauler si no hi ha guia), el batec de la fitxa (i l'anell de Flor
+/* Número nou: el nom que esclata amb l'efecte (0.48.3), el batec de la fitxa (i l'anell de Flor
    en amunt), de Jardí en amunt el número gegant darrere del tauler i un cop greu, i a Cosmos un flaix i una sacsejada de 4 px. */
 const FIG={n:0};
 function celebrate(v,id){
   const lv=lvOf(fxKeyOf(v))[0], rm=RM.matches;
   if(lv>=3) thump(lv);
   const name=numberName(v); if(!name) return;
-  const n=++FIG.n; figName(name,lv,v,rm);
+  const n=++FIG.n; figBurst(name,lv,v,rm);
   if(rm) return;
   const e=els.get(id), d=e&&e.querySelector('.disc'), ms=[0,500,600,700,800,900][lv];
   if(d&&d.animate){ d.animate([{scale:1},{scale:lv===1?1.12:1.16,offset:.5},{scale:1}],{duration:ms,easing:'ease-in-out'});
@@ -1356,19 +1359,31 @@ function celebrate(v,id){
     f.animate([{opacity:0},{opacity:0,offset:270/360},{opacity:.6,offset:295/360},{opacity:0}],{duration:360,easing:'linear'}).onfinish=()=>f.remove();
     setTimeout(()=>{ if(FIG.n!==n) return; b.classList.remove('shake','shake4'); void b.offsetWidth; b.classList.add('shake4'); },270); }
 }
-function figName(name,lv,v,rm){
-  const line=$('#figLine'); if(!line) return; line.innerHTML=''; // mai dos noms alhora
-  const strip=$('#seqStrip'), withStrip=!!strip&&!strip.hidden, idx=SEQ_ALL.lastIndexOf(v);
-  const sp=document.createElement('span'); sp.className='figname'; sp.textContent=name.toUpperCase(); line.appendChild(sp);
-  const place=()=>{ if(!sp.isConnected) return; const lw=line.clientWidth, tw=sp.offsetWidth+2; let x=lw/2;
-    if(withStrip&&strip.children[idx]){ const r=strip.children[idx].getBoundingClientRect(), rl=line.getBoundingClientRect(); x=r.left+r.width/2-rl.left; }
-    sp.style.left=(lw<tw+16?0:Math.max(8,Math.min(lw-tw-8,x-tw/2)))+'px';
-    if(!withStrip){ const bb=$('#board').getBoundingClientRect(); sp.style.top=Math.round(bb.bottom+8-line.getBoundingClientRect().top)+'px'; } }; // sense guia: a 8 px sota el tauler
-  place(); if(withStrip) strip.addEventListener('scroll',place,{passive:true}); // el nom segueix la casella si es mou la fila
-  const hold=[0,900,1000,1100,1300,1500][lv], delay=withStrip&&!rm?300:0, t0=rm?'0 0':'0 4px';
-  const a=sp.animate([{opacity:0,translate:t0},{opacity:1,translate:'0 0',offset:150/hold},{opacity:1,translate:'0 0',offset:(hold-250)/hold},{opacity:0,translate:'0 0'}],{duration:hold,delay,fill:'both',easing:'linear'});
-  a.onfinish=()=>{ sp.remove(); if(withStrip) strip.removeEventListener('scroll',place); };
-  if(withStrip&&!rm){ const i=strip.children[idx]&&strip.children[idx].querySelector('i'); if(i&&i.animate) i.animate([{scale:1},{scale:1.15},{scale:1}],{duration:400,easing:'ease-in-out'}); }
+function figBurst(name,lv,v,rm){
+  /* 0.48.3 · el nom esclata amb l'efecte: Brot i Flor al centre del tauler; Jardí, Cel i Cosmos al centre de la pantalla (40 %).
+     Entra de 0,6 a 1,15 en 160 ms i queda a 1 als 400 ms, amb lluentor i 12 espurnes d'or; es queda 0,9–1,8 s mentre les lletres
+     se separen (0,05 → 0,2 em) i marxa pujant 12 px i desenfocant-se en 300 ms. Amb «reduir animacions», només opacitat. */
+  document.querySelectorAll('.figburst').forEach(x=>x.remove()); // mai dos noms alhora
+  const el=document.createElement('div'); el.className='figburst'; el.textContent=name.toUpperCase();
+  el.style.fontSize=[0,22,26,32,38,46][lv]+'px';
+  let x=innerWidth/2, y=innerHeight*.4;
+  if(lv<=2){ const b=$('#board').getBoundingClientRect(); x=b.left+b.width/2; y=b.top+b.height/2; }
+  el.style.left=x+'px'; el.style.top=y+'px'; document.body.appendChild(el);
+  const w=el.offsetWidth, maxW=innerWidth-24; if(w>maxW) el.style.fontSize=([0,22,26,32,38,46][lv]*maxW/w)+'px';
+  const hold=[0,900,1000,1200,1500,1800][lv], IN=400, OUT=300, T=IN+hold+OUT, delay=lv===5?380:0, f=t=>t/T;
+  const ka=rm?[{opacity:0},{opacity:1,offset:f(160)},{opacity:1,offset:f(IN+hold)},{opacity:0}]
+    :[{opacity:0,scale:.6,letterSpacing:'.05em',translate:'-50% -50%',filter:'blur(0px)'},
+      {opacity:1,scale:1.15,offset:f(160),translate:'-50% -50%',filter:'blur(0px)'},
+      {opacity:1,scale:1,offset:f(IN),translate:'-50% -50%',filter:'blur(0px)'},
+      {opacity:1,scale:1,letterSpacing:'.2em',offset:f(IN+hold),translate:'-50% -50%',filter:'blur(0px)'},
+      {opacity:0,scale:1,letterSpacing:'.2em',translate:'-50% calc(-50% - 12px)',filter:'blur(4px)'}];
+  const an=el.animate(ka,{duration:T,delay,fill:'both',easing:'linear'}); an.onfinish=()=>el.remove();
+  if(!rm) setTimeout(()=>{ if(!el.isConnected) return; // les espurnes surten del centre del nom
+    if(FX.full) burst(x,y,12,['#ffe08a','#fff2b0','#e8c35a'],.8);
+    else { const r=fxC.getBoundingClientRect(); burst(x-r.left,y-r.top,12,['#ffe08a','#fff2b0','#e8c35a'],.8); } },delay+60);
+  // pols de la casella a la fila de la sèrie
+  const strip=$('#seqStrip'), idx=SEQ_ALL.lastIndexOf(v);
+  if(strip&&!strip.hidden&&!rm){ const i=strip.children[idx]&&strip.children[idx].querySelector('i'); if(i&&i.animate) i.animate([{scale:1},{scale:1.15},{scale:1}],{duration:400,easing:'ease-in-out'}); }
 }
 /* Sons nous (com synth.dart de l'app 0.48.0): cop greu de Jardí en amunt, tic del compte i cop final del compte */
 function sfxHit(t,freq,peak,decay){ const ctx=AU.ctx, sr=ctx.createBufferSource(), f=ctx.createBiquadFilter(), g=ctx.createGain();
@@ -2997,7 +3012,7 @@ function clipRenderer(rec,cv){
 }
 /* La música del clip (com clip_audio.dart de l'app): baix que batega, arpegi que puja, cop i campana a cada jugada, redoble i soroll
    durant el compte, un buit just abans de l'impacte final i l'acord de Re major sobre la marca. Mono, normalitzat. */
-function mixClip(events,T,sr){
+function mixClip(events,T,sr,bed=true){ // 0.48.3 · bed=false: sense baix ni arpegi (sona la melodia del joc) i acords de fa major, el to de la cançó
   const n=Math.ceil(T*sr), mix=new Float32Array(n), rnd=seeded('clip-so'), at=t=>Math.round(t*sr);
   function tone(t0,dur,f0,f1,amp,o={}){ const decay=o.decay==null?4:o.decay, attack=o.attack||.004, wave=o.wave||0, s0=at(t0), len=Math.round(dur*sr), lr=Math.log(f1/f0);
     let ph=0; for(let i=0;i<len;i++){ const q=s0+i; if(q>=n) break; if(q<0) continue;
@@ -3007,15 +3022,15 @@ function mixClip(events,T,sr){
   function noise(t0,dur,amp,c0,c1,o={}){ const decay=o.decay||0, rise=o.rise||0, s0=at(t0), len=Math.round(dur*sr), lr=Math.log(c1/c0); let y=0;
     for(let i=0;i<len;i++){ const q=s0+i; if(q>=n) break; const k=i/len, tt=i/sr, fc=c0*Math.exp(lr*k), a=1-Math.exp(-2*Math.PI*fc/sr);
       y+=a*((rnd()*2-1)-y); const env=(rise>0?Math.min(1,tt/rise):1)*(decay>0?Math.exp(-tt*decay):1)*(rise>0?.25+.75*k:1); if(q>=0) mix[q]+=y*env*amp*2.2; } }
-  const semis=[0,3,5,7,10], note=d=>146.83*Math.pow(2,(semis[d%5]+12*Math.floor(d/5))/12), dMaj=[146.83,185,220,293.66,369.99,440];
+  const semis=[0,3,5,7,10], note=d=>146.83*Math.pow(2,(semis[d%5]+12*Math.floor(d/5))/12), dMaj=bed?[146.83,185,220,293.66,369.99,440]:[174.61,220,261.63,349.23,440,523.25];
   let fin=Infinity; events.forEach(e=>{ if(e[1]===4) fin=e[0]; });
   const bedEnd=isFinite(fin)?fin-.02:n/sr, beat=60/108;
   const hits=events.filter(e=>e[1]===1||e[1]===2).map(e=>e[0]), firstHit=hits.length?Math.min(...hits):Infinity;
   const bedFrom=isFinite(firstHit)?firstHit-.8-.2:0;
-  for(let t=Math.max(0,bedFrom),k=0;t<bedEnd;t+=beat,k++){ if(t>fin-.3) break; const gg=.55+.45*Math.min(1,t/Math.max(1,bedEnd));
+  if(bed) for(let t=Math.max(0,bedFrom),k=0;t<bedEnd;t+=beat,k++){ if(t>fin-.3) break; const gg=.55+.45*Math.min(1,t/Math.max(1,bedEnd));
     tone(t,beat*.9,73.42,73,.20*gg,{decay:4.5}); if(k%2===1) noise(t,.05,.05*gg,6000,3000,{decay:70}); }
   const pat=[0,2,4,2,5,4,2,4];
-  for(let t=Math.max(0,bedFrom),st=0;t<bedEnd;t+=beat/2,st++){ if(t>fin-.3) break; const gg=.5+.5*Math.min(1,t/Math.max(1,bedEnd)), up=t>bedEnd*.6?5:0, f=note(pat[st%8]+5+up);
+  if(bed) for(let t=Math.max(0,bedFrom),st=0;t<bedEnd;t+=beat/2,st++){ if(t>fin-.3) break; const gg=.5+.5*Math.min(1,t/Math.max(1,bedEnd)), up=t>bedEnd*.6?5:0, f=note(pat[st%8]+5+up);
     tone(t,.28,f,f,.07*gg,{decay:8,wave:1}); }
   for(const e of events){ const t=e[0];
     if(e[1]===0){ tone(t-.05,.45,220,1100,.10,{decay:5}); noise(t,.06,.10,5000,1500,{decay:50}); tone(t,.5,110,55,.35,{decay:6}); }
@@ -3026,8 +3041,8 @@ function mixClip(events,T,sr){
     else if(e[1]===3){ const d=e[2]; noise(t,d,.20,300,7000,{rise:d*.9}); tone(t,d,160,1900,.10,{decay:0,attack:.2});
       for(let tt=0;tt<d;){ const k=tt/d, f=800+2200*k; tone(t+tt,.03,f,f,.10+.08*k,{decay:60,wave:2}); tt+=.09-.06*k; } }
     else if(e[1]===4){ tone(t,1.4,150,34,.85,{decay:2.6}); noise(t,1,.40,9000,300,{decay:3.2}); dMaj.forEach(f=>tone(t+.005,2.6,f,f,.13,{decay:1.5}));
-      [587.33,739.99,880,1174.66].forEach((f,j)=>{ tone(t+.04+j*.07,1.4,f,f,.10,{decay:3.2}); tone(t+.04+j*.07,.8,f*2,f*2,.04,{decay:6}); }); }
-    else if(e[1]===5){ [146.83,293.66,369.99,440,587.33].forEach(f=>tone(t,2.6,f,f,.08,{decay:.9,attack:.25})); } }
+      (bed?[587.33,739.99,880,1174.66]:[698.46,880,1046.5,1396.91]).forEach((f,j)=>{ tone(t+.04+j*.07,1.4,f,f,.10,{decay:3.2}); tone(t+.04+j*.07,.8,f*2,f*2,.04,{decay:6}); }); }
+    else if(e[1]===5){ (bed?[146.83,293.66,369.99,440,587.33]:[174.61,349.23,440,523.25,698.46]).forEach(f=>tone(t,2.6,f,f,.08,{decay:.9,attack:.25})); } }
   let peak=1e-6; for(let i=0;i<n;i++){ const x=mix[i]*1.1, y=x/(1+Math.abs(x)*.55); mix[i]=y; if(Math.abs(y)>peak) peak=Math.abs(y); }
   const k=.89/peak; for(let i=0;i<n;i++) mix[i]*=k;
   return mix;
@@ -3183,11 +3198,14 @@ function makeVideoGo(rec,mime,full){
      que no passa per aquí). 0.31.3 · sempre amb música i efectes, encara que estiguin apagats; si tots dos ho estan,
      es graven però no sonen pels altaveus. */
   let tap=null, muted=false; const actx=ensureAudio(), wasMusic=!!MUS.timer;
-  let src=null; // 0.47.0 · el clip porta la seva música, feta amb codi; es grava i, si el so o la música estan encesos, també sona
-  if(clip&&actx&&actx.createMediaStreamDestination){ try{ actx.resume(); tap=actx.createMediaStreamDestination();
-    const pcm=mixClip(RR.events,T+.3,actx.sampleRate), buf=actx.createBuffer(1,pcm.length,actx.sampleRate); buf.copyToChannel(pcm,0);
-    src=actx.createBufferSource(); src.buffer=buf; src.connect(tap); if(S.music||S.sound) src.connect(actx.destination);
-    stream.addTrack(tap.stream.getAudioTracks()[0]); if(AU.ambG) AU.ambG.gain.setTargetAtTime(0,actx.currentTime,.05); }catch(e){ console.error(e); tap=null; src=null; } }
+  let src=null; /* 0.47.0 · el clip porta els seus cops, campanes, compte i acords, fets amb codi. 0.48.3 · la música és la melodia del joc
+     («Passeig en espiral», des de la part A), que s'apaga just abans de l'impacte final. Es grava sempre; pels altaveus, com el vídeo de sempre. */
+  if(clip&&actx&&actx.createMediaStreamDestination){ try{ actx.resume(); tap=actx.createMediaStreamDestination(); AU.master.connect(tap);
+    if(!S.music&&!S.sound){ try{ AU.master.disconnect(actx.destination); muted=true; }catch(e){} }
+    REC_AV=true; applyVolumes();
+    const pcm=mixClip(RR.events,T+.3,actx.sampleRate,false), buf=actx.createBuffer(1,pcm.length,actx.sampleRate); buf.copyToChannel(pcm,0);
+    src=actx.createBufferSource(); src.buffer=buf; const sg=actx.createGain(); sg.gain.value=.8; src.connect(sg).connect(AU.master);
+    stream.addTrack(tap.stream.getAudioTracks()[0]); if(AU.ambG) AU.ambG.gain.setTargetAtTime(0,actx.currentTime,.05); }catch(e){ console.error(e); tap=null; src=null; REC_AV=false; } }
   else if(actx&&actx.createMediaStreamDestination){ try{ actx.resume(); tap=actx.createMediaStreamDestination(); AU.master.connect(tap);
     if(!S.music&&!S.sound){ try{ AU.master.disconnect(actx.destination); muted=true; }catch(e){} }
     REC_AV=true; applyVolumes();
@@ -3204,6 +3222,10 @@ function makeVideoGo(rec,mime,full){
     const type=(recd.mimeType||mime).split(';')[0], ext=type.includes('mp4')?'mp4':'webm';
     const blob=new Blob(chunks,{type}), name=`${GAME.toLowerCase()}-${rec.score}${full?'-sencera':''}.${ext}`, url=URL.createObjectURL(blob);
     const file=(()=>{ try{ return new File([blob],name,{type}); }catch(e){ return null; } })();
+    // 0.48.3 · previsualització: el vídeo fet es reprodueix al mateix lloc (en bucle, amb so; tocar fa pausa) abans de compartir-lo
+    const vw=$('#sheetBody .vidwrap'); if(vw){ const v=document.createElement('video'); v.src=url; v.loop=true; v.playsInline=true; v.controls=true; v.autoplay=true;
+      v.setAttribute('playsinline',''); vw.innerHTML=''; vw.appendChild(v); v.play().catch(()=>{ v.muted=true; v.play().catch(()=>{}); });
+      const iv=setInterval(()=>{ if(!$('#sheet').classList.contains('on')||!v.isConnected){ v.pause(); clearInterval(iv); } },300); } // en tancar el full, s'atura
     const canShare=file&&navigator.canShare&&(()=>{ try{ return navigator.canShare({files:[file]}); }catch(e){ return false; } })();
     $('#vdMsg').textContent=full?L('Fet! {0} de vídeo, {1} MB. Generat en {2}.',hms(T),Math.max(1,Math.round(blob.size/1e6)),hms((performance.now()-t0)/1000))
       :L('Fet! {0} segons, format vertical per a WhatsApp, Instagram, TikTok o YouTube Shorts.',Math.round(T));
@@ -3212,7 +3234,9 @@ function makeVideoGo(rec,mime,full){
     const sh=$('#vdShare'); if(sh) sh.onclick=async()=>{ try{ await navigator.share({files:[file],title:GAME,text:L('La meva partida a {0}: {1} punts',GAME,nf(rec.score))}); }catch(e){} };
     $('#vdClose').onclick=closeSheet;
   };
-  const t0=performance.now(); recd.start(250); if(src) try{ src.start(); }catch(e){}
+  const t0=performance.now(); recd.start(250);
+  if(src){ try{ src.start(); }catch(e){} startMusicA(); const fin=(RR.events.find(e=>e[1]===4)||[T])[0];
+    try{ AU.music.gain.setTargetAtTime(0,AU.ctx.currentTime+fin-.4,.08); }catch(e){} } // el buit abans de l'impacte final
   (function loop(){
     if(!$('#sheet').classList.contains('on')||!cv.isConnected){ cancelled=true; try{ recd.stop(); }catch(e){} return; }
     const tm=(performance.now()-t0)/1000; render(Math.min(tm,T)); sfx.fire(tm);
