@@ -690,7 +690,7 @@ input[type=range]{accent-color:var(--gold);height:3px}
 <script>
 "use strict";
 /* Versió 0.X.Y (vegeu CHANGELOG.md): 0 fins al llançament · X canvi important · Y retoc */
-const VERSION='0.48.5';
+const VERSION='0.48.6';
 /* ================= MOTOR (sense DOM) ================= */
 const SERIES=(()=>{ const s=[1,2]; while(s[s.length-1]<Number.MAX_SAFE_INTEGER/2) s.push(s[s.length-1]+s[s.length-2]); return s; })(); // fins a ~4·10^15: cap fitxa es queda sense parella
 const IDX=new Map(SERIES.map((v,i)=>[v,i]));
@@ -799,9 +799,8 @@ function detectLang(){
 }
 function curLang(){ return S.lang&&S.lang!=='auto'&&APP_LANGS.includes(S.lang)?S.lang:detectLang(); }
 const langName=c=>(LANGDATA[c]||LANGDATA.en).n;
-/* 0.48.5 · prova del nom «Fibo»: ?nom=fibo el posa (i es recorda en aquest navegador), ?nom=fibonacci el treu */
-var GAME=(()=>{ try{ const q=(new URLSearchParams(location.search).get('nom')||'').toLowerCase();
-  if(q==='fibo'||q==='fibonacci') localStorage.setItem('fib_nom',q); return localStorage.getItem('fib_nom')==='fibo'?'Fibo':'Fibonacci'; }catch(e){ return 'Fibonacci'; } })();
+/* El nom del joc. 0.48.6 · s'ha provat «Fibo» (0.48.5) i es queda Fibonacci; s'esborra el record de la prova */
+var GAME='Fibonacci'; try{ localStorage.removeItem('fib_nom'); }catch(e){}
 function L(ca,...a){
   const lg=curLang(); let t=ca;
   if(lg!=='ca'){ const e=I18N[ca], x=I18X[lg];
